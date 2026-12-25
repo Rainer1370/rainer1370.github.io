@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The House Is a Machine | Rob Rainer</title>
+    <meta name="description" content="A four-node Proxmox cluster runs this house: Home Assistant as a replicated VM with tested failover, private DHCP and monitoring, an EPICS sandbox, and a local AI bench. What Christmas looks like when the house is a machine — and what is still not solved.">
+    <link rel="canonical" href="https://rainer1370.com/pages/articles/the-house-is-a-machine.html">
+    <meta property="og:title" content="The House Is a Machine">
+    <meta property="og:description" content="A four-node Proxmox cluster runs this house: Home Assistant as a replicated VM with tested failover, private DHCP and monitoring, an EPICS sandbox, and a local AI bench. What Christmas looks like when the house is a machine — and what is still not solved.">
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://rainer1370.com/pages/articles/the-house-is-a-machine.html">
+    <meta property="article:published_time" content="2026-12-25">
+    <meta name="author" content="Rob Rainer">
+    <link rel="stylesheet" href="/css/styles.css?v=20260802-4">
+    <link rel="stylesheet" href="/css/articles.css?v=20260802-4">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <script src="/js/scripts.js" defer></script>
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "The House Is a Machine", "description": "A four-node Proxmox cluster runs this house: Home Assistant as a replicated VM with tested failover, private DHCP and monitoring, an EPICS sandbox, and a local AI bench. What Christmas looks like when the house is a machine — and what is still not solved.", "datePublished": "2026-12-25", "dateModified": "2026-12-25", "author": {"@type": "Person", "name": "Rob Rainer", "url": "https://rainer1370.com/"}, "mainEntityOfPage": {"@type": "WebPage", "@id": "https://rainer1370.com/pages/articles/the-house-is-a-machine.html"}, "inLanguage": "en-US", "keywords": ["Proxmox", "Home Assistant", "High Availability", "Infrastructure", "Smart Home"]}</script>
+</head>
+<body>
+    <div id="header"></div>
+    <main>
+        <section class="project article-header">
+            <p class="article-byline"><strong>Rob Rainer</strong><br><em>Managing Director &amp; Principal Engineer · Control Lattice Systems</em></p>
+            <span class="article-category">Technical Article · Infrastructure · Smart Home</span>
+            <h1>The House Is a Machine</h1>
+            <p class="article-subtitle">A four-node Proxmox cluster, a Home Assistant VM, a local AI bench, and Christmas</p>
+            <p class="article-date">Published <time datetime="2026-12-25">December 25, 2026</time></p>
+            <div class="key-points"><p class="key-points-label">KEY POINTS</p><ul><li>The house&rsquo;s controls run as a defined workload: Home Assistant in VM 100 on a four-node Proxmox cluster with a quorum tie-breaker — the computer underneath it became replaceable.</li><li>Replication is not backup, and high availability is not data protection: 15-minute ZFS replication, Proxmox HA recovery, and nightly backups each answer a different failure.</li><li>The failover was tested, not merely configured — the first live test exposed a wrong-node recovery and about nine minutes of downtime, which is why recovery belongs in commissioning.</li><li>The same cluster is a workbench: an isolated EPICS development sandbox and a local AI bench on hardware I own. The unsolved problems are printed in the essay, not footnoted away.</li></ul></div>
+        </section>
+        <section class="project article-body">
+<p>On Christmas, the most visible part of my home data center is not a server. It is a row of bushes wrapped in multicolored net lights, a line of candy-cane markers along the lawn, and a house that is supposed to feel warm, settled, and uncomplicated.</p>
+<p>Behind that modest requirement sits a four-node Proxmox cluster, a separate quorum device, a switched power distribution unit, a private DHCP service, a monitoring stack, a Tailscale gateway, and Home Assistant running as a virtual machine. That can sound like excess until the requirement is stated in operational terms: the lights, heating interfaces, voice control, dashboards, and automations used by my family should keep working when a laptop closes, a service restarts, a node fails, or I am not in the room to fix them.</p>
+<p>A house is a machine. Christmas is one of its operating states.</p>
+<h2>Why a cluster for a house?</h2>
+<p>The household payload is not large. Home Assistant does not need four hypervisors. The engineering problem is not capacity; it is failure behavior.</p>
+<p>Home Assistant began, as these systems often do, as a service living wherever it fit. That made the laptop part of the control system whether I intended it or not. Moving Home Assistant into VM 100 on the Proxmox cluster changed the boundary. The application became a defined workload with storage, replication, backup, and a recovery path. The computer underneath it became replaceable.</p>
+<p>The cluster, rain-cluster, has four Proxmox nodes and a fifth vote from a QDevice on rain-Meerkat, so quorum is five votes and three are required. Two nodes are Bosgame mini PCs built around the Ryzen 7 5825U with 1 TB NVMe storage. A third is an HP Z2 Mini G3. The fourth is an AtomMan X7 Ti with an Intel i9-14900HX and a 4 TB Samsung 990 PRO. The Meerkat is not a consolation server; it is part of the architecture. It hosts the Château dashboard — Château is the name we use for the house, and it has attached itself to the dashboard, the data-center diagram, and half the infrastructure besides — holds backups and installation media, and supplies the quorum tie-breaker that lets a small cluster make defensible decisions when a node disappears.</p>
+<p>Home Assistant itself runs on rain-pve1. Its disks sit on ZFS and replicate to rain-pve2 every 15 minutes. Proxmox HA can restart it on the second node if the first fails, and a nightly backup provides a different recovery path for a different class of problem. Replication is not backup. High availability is not data protection. Each mechanism answers a different failure, and naming that difference matters.</p>
+<p>We tested the failover rather than merely configuring it. The first live test exposed a real defect: the cluster manager tried to recover Home Assistant onto a node without the required ZFS storage. The service was down for about nine minutes while the placement was corrected. That is exactly why recovery belongs in commissioning. A configuration screen had said the system was protected; the test showed the conditions under which it was not.</p>
+<h2>The cluster is also a workbench</h2>
+<p>Home Assistant is the workload my family notices. It is not the only workload the cluster exists for.</p>
+<p>The same infrastructure carries the development work of my trade. An EPICS development VM — Debian, deliberately small and disposable — gives me a clean sandbox where a controls stack can be built, broken, and rebuilt without touching a machine that matters. That isolation is the point. Experimentation belongs in an environment whose loss is an inconvenience, not an incident, and a hypervisor cluster is what makes that environment cheap to create and cheaper to throw away.</p>
+<p>The cluster and its companion machines are also our local AI bench. The ThinkPad P16 workstation, rain-main, carries an NVIDIA RTX 4000 Ada with 12 GB of VRAM. ComfyUI image generation is already proven on it, generated entirely on the local GPU. Ollama and Open WebUI were stood up alongside it for local LLM work — models running on hardware I own, against data that never has to leave the house to be useful. The design rule for the GPU side came out of the build itself: do not pretend Ethernet is a GPU fabric. Place each workload on the GPU that fits it — the P16&rsquo;s discrete card as the heavy island, the AtomMan node&rsquo;s graphics as light, always-on capacity — and route requests between endpoints like the network services they are.</p>
+<p>That arrangement matters beyond convenience. A consulting practice in controls and technical systems runs on the ability to stand up a representative environment quickly: a control-system sandbox, a local model for drafting and analysis, a test VM for a client problem, spare capacity waiting as an empty thin pool on the newest node. The home data center is where that capability lives when it is not on a client site. The Christmas lights are the workload everyone can see. They are not the only work the machine does.</p>
+<h2>Installation is also a control problem</h2>
+<p>The first mini PC was installed over the network from the Meerkat using PXE and iPXE. That exercise produced the usual collection of small, instructive failures. The Debian netboot image lacked the firmware for the machine&rsquo;s Realtek 2.5 GbE interfaces. The cable was in the second network port while the installer was trying the first. A successful installation beacon returned HTTP 404 by design, and the installer treated my own completion signal as a failed finishing step.</p>
+<p>None of those faults was exotic. Each one sat at a boundary: firmware and driver, physical port and logical name, success signal and exit status. The useful response was not to improvise around them and forget them. It was to fold the corrections back into the recipe — firmware included in the image, the correct interface selected explicitly, the beacon made non-fatal, and the hostname prevented from resolving to loopback before Proxmox&rsquo;s cluster filesystem started.</p>
+<p>A repeatable installation is not administrative trivia. It is evidence that the system can be rebuilt by a process rather than reconstructed from memory.</p>
+<h2>The network is part of the control system</h2>
+<p>A control system that depends on IP addresses inherits address assignment as one of its functions. That became concrete when the house needed stable addresses for dozens of Wi-Fi lights. The ISP gateway could not provide the reservation model required, so the cluster took over the job.</p>
+<p>A small container on rain-pve1, rain-dhcp1, now runs dnsmasq as the house&rsquo;s sole DHCP server. It carries reservations for 48 lights, generated from a source table rather than maintained as folklore inside a web page. Home Assistant can use local control because the devices it expects are at the addresses the design says they should occupy. When a light appears somewhere else, that discrepancy is information, not an inconvenience to click past.</p>
+<p>The supporting services follow the same pattern. Prometheus and Grafana run in a monitoring container and watch the cluster nodes, Home Assistant, the dashboard, and the router. A Tailscale subnet gateway in another container makes the home network reachable as a network, rather than forcing every service to become its own remote-access project. A switched Tripp Lite PDU puts node power under API control, with the control path arranged so that cycling the rack switch does not strand the equipment needed to recover it.</p>
+<p>None of this is visible from the lawn. It determines whether the visible part remains boring.</p>
+<h2>Home Assistant is the household payload</h2>
+<p>Home Assistant runs as HAOS in VM 100. As of the December rebuild, it manages 59 bulbs and two group lights through a mixture of local Tuya control and Matter devices. The porch and driveway lights follow sunset and sunrise. Groups distinguish the five outside lights from the eight flood and pool lights, because &ldquo;outside&rdquo; is an operator concept, not a safe command boundary. A Matter bridge exposes the system to Alexa, while the Château dashboard provides the family&rsquo;s direct view and control surface.</p>
+<p>That dashboard became an Android app without becoming a separate codebase. The live page sits behind Cloudflare Access at chateau.rainer1370.com; the phone app is a WebView onto the same service, with native voice recognition feeding its command bar. It shows lights by room, device heartbeat, PDU outlets, weather, and per-light history in which 1 means on, 0 means off, and −1 means disconnected. The distinction between the live dashboard and the dated interactive architecture snapshot is deliberate. One is a control surface. The other is documentation of a verified state at a point in time. Confusing those two would make the documentation look fresher than the evidence behind it.</p>
+<p>Christmas makes the grouping model tangible. A Christmas theme is not a new control system. It is a named, bounded state assembled from pieces that already have identities: exterior lights on a schedule, interior groups that can take warmer or seasonal colors where the devices support them, flood and pool lights kept outside the command that a person casually calls &ldquo;turn on the outside lights,&rdquo; and a return to the normal state that is just as explicit as the entry into it.</p>
+<p>That is the same discipline I would expect around any machine mode. Define what belongs to the mode. Define what is excluded. Make the state visible. Make leaving it deliberate.</p>
+<h2>What is not solved</h2>
+<p>A polished dashboard can manufacture confidence, so the open problems belong in the essay.</p>
+<p>The Tuya light fleet still drops in synchronized waves, heaviest in the evening. Pinning bulbs to particular mesh access points did not fix it, the wired network stayed clean while it happened, and the evidence now points toward Tuya cloud-session cycling rather than simple Wi-Fi weakness. The diagnosis is better than it was. The problem is not closed.</p>
+<p>I also disabled an automated light watchdog after it reverted changes made by automations and, worse, a command I had issued myself through the dashboard. A supervisory guard that overrides the owner has failed at its central job, regardless of how reasonable its rule looked in isolation. It remains off.</p>
+<p>The local AI bench is mid-build rather than finished. ComfyUI is proven on the P16, but Ollama was down on rain-main in the December 20 inventory and is still owed a rebuild before the local LLM work is a standing capability rather than a demonstrated one. The essay claims the architecture and the direction, because those are real. It does not claim a finished private AI cloud, because that would be getting ahead of the evidence.</p>
+<p>Two infrastructure containers still need a backup repair before a planned node rename, and several password rotations are owed. Those are not footnotes to hide. They are the difference between a system that has been built and a system whose current state has been honestly inventoried.</p>
+<h2>The broader lesson</h2>
+<p>The accelerator control rooms where I spent much of my career taught a consistent lesson: reconnection is not readiness, correlation is not diagnosis, and a displayed value is not evidence until its source, freshness, and authority are understood. The house has taught the same lesson at lower voltage and higher personal consequence.</p>
+<p>On Christmas, success does not look like a cluster diagram. It looks like nothing going wrong loudly enough to enter the evening. The bushes are lit. The house is warm. The system can show what it knows, what it does not know, and which parts are merely waiting for the next test.</p>
+<p>That is enough engineering for one night.</p>
+<p><em>Rob Rainer is Managing Director &amp; Principal Engineer at Control Lattice Systems. He writes about controls, diagnostics, and complex technical systems at rainer1370.com and controllattice.com.</em></p>
+            <div class="article-sources" aria-labelledby="related-pages">
+                <h3 id="related-pages">Related pages</h3>
+                <ul>
+                    <li><a href="/pages/articles/one-screen-two-places.html">One Screen, Two Places: A Data Center BMS Twin Built on Phoebus and EPICS</a> — the data-center twin this house&rsquo;s infrastructure echoes at home scale.</li>
+                    <li><a href="/pages/projects/unified-server.html">Unified Server Architecture</a> — resilient infrastructure for controls, applications, automation, and recovery.</li>
+                    <li><a href="https://controllattice.com/" target="_blank" rel="noopener noreferrer">Control Lattice Systems</a> — the practice behind the workbench.</li>
+                </ul>
+            </div>
+            <p><a href="/pages/articles.html" class="button">&larr; Back to Articles</a></p>
+        </section>
+    </main>
+    <div id="footer"></div>
+</body>
+</html>
